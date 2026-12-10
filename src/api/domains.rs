@@ -7,7 +7,8 @@ use crate::client::{Client, Query};
 use crate::error::{Error, Result};
 use crate::models::{
     ApiResponse, AuthDomainSetup, AuthDomainVerification, DNSVerification, DomainCreated,
-    DomainTrackingUpdated, DomainsList, TracklinkSetup, TracklinkVerification,
+    DomainTrackingUpdated, DomainsList, Ed25519Generate, Ed25519Status, TracklinkSetup,
+    TracklinkVerification,
 };
 
 /// The payload for `POST /api/domains`.
@@ -229,6 +230,25 @@ impl<'a> DomainsApi<'a> {
     pub async fn verify_tracklink(&self, domain: &str) -> Result<TracklinkVerification> {
         self.client
             .post(&["api", "domains", domain, "verify-tracklink"], json!({}))
+            .await
+    }
+
+    /// Read the ed25519 DKIM status of a sending domain.
+    ///
+    /// The secret is never returned: only whether a keypair is configured, its
+    /// selector, and the TXT record to publish.
+    pub async fn ed25519_status(&self, domain: &str) -> Result<Ed25519Status> {
+        self.client
+            .get(&["api", "domains", domain, "ed25519"])
+            .await
+    }
+
+    /// Generate (or return the existing) ed25519 DKIM keypair.
+    ///
+    /// Publish the returned TXT record, then run verification.
+    pub async fn generate_ed25519(&self, domain: &str) -> Result<Ed25519Generate> {
+        self.client
+            .post(&["api", "domains", domain, "ed25519"], json!({}))
             .await
     }
 

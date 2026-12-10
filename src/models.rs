@@ -290,6 +290,50 @@ pub struct TracklinkVerification {
     pub records: TracklinkRecords,
 }
 
+/// The ed25519 keypair published for a sending domain.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Ed25519Keys {
+    /// The DNS selector the record is published under.
+    pub selector: Option<String>,
+    /// The full TXT record value to publish.
+    pub record: Option<String>,
+}
+
+/// The ed25519 DKIM configuration of a sending domain.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Ed25519Config {
+    /// Whether a keypair is configured for the domain.
+    pub configured: Option<bool>,
+    /// The DNS selector, absent when no keypair exists.
+    pub selector: Option<String>,
+    /// The TXT record to publish, absent when no keypair exists.
+    pub record: Option<String>,
+}
+
+/// The `GET /api/domains/{domain}/ed25519` payload.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Ed25519Status {
+    /// Whether the call succeeded.
+    pub success: Option<bool>,
+    /// The keypair status.
+    pub data: Option<Ed25519Config>,
+}
+
+/// The `POST /api/domains/{domain}/ed25519` payload.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Ed25519Generate {
+    /// Whether the call succeeded.
+    pub success: Option<bool>,
+    /// A human readable message.
+    pub message: Option<String>,
+    /// The keypair to publish.
+    pub data: Option<Ed25519Keys>,
+}
+
 // ---------------------------------------------------------------------------
 // Credentials
 // ---------------------------------------------------------------------------

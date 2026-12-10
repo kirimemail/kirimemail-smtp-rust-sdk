@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-10
+
+Covers all 52 documented endpoints.
+
+### Added
+
+- `DomainsApi::ed25519_status` and `DomainsApi::generate_ed25519`, backed by the
+  new `GET`/`POST /api/domains/{domain}/ed25519` endpoints
+- Models `Ed25519Status`, `Ed25519Config`, `Ed25519Keys` and `Ed25519Generate`
+- Integration tests for the ed25519 status and key generation calls
+
 ## [0.1.0] - 2026-12-02
 
 Initial release, covering all 50 documented endpoints.
