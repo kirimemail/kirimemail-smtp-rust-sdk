@@ -432,3 +432,89 @@ async fn an_api_key_client_authenticates_as_the_domain() {
     assert_eq!(domains.data.len(), 1);
     assert!(domains.data[0].is_verified);
 }
+
+#[tokio::test]
+async fn ed25519_status_reports_a_configured_keypair() {
+    let server = MockServer::start().await;
+
+    Mock::given(method("GET"))
+        .and(path("/api/domains/example.com/ed25519"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "data": {
+                "configured": true,
+                "selector": "trx_ke-ed25519",
+                "record": "v=DKIM1; k=ed25519; p=abc"
+            }
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let status = client_for(&server)
+        .domains()
+        .ed25519_status("example.com")
+        .await
+        .expect("ed25519 status");
+
+    let data = status.data.expect("data");
+    assert_eq!(data.configured, Some(true));
+    assert_eq!(data.selector.as_deref(), Some("trx_ke-ed25519"));
+    assert_eq!(data.record.as_deref(), Some("v=DKIM1; k=ed25519; p=abc"));
+}
+
+#[tokio::test]
+async fn ed25519_status_leaves_an_unconfigured_domain_empty() {
+    let server = MockServer::start().await;
+
+    Mock::given(method("GET"))
+        .and(path("/api/domains/example.com/ed25519"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "data": {"configured": false, "selector": null, "record": null}
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let status = client_for(&server)
+        .domains()
+        .ed25519_status("example.com")
+        .await
+        .expect("ed25519 status");
+
+    let data = status.data.expect("data");
+    assert_eq!(data.configured, Some(false));
+    assert!(data.selector.is_none());
+    assert!(data.record.is_none());
+}
+
+#[tokio::test]
+async fn generating_ed25519_keys_returns_the_record_to_publish() {
+    let server = MockServer::start().await;
+
+    Mock::given(method("POST"))
+        .and(path("/api/domains/example.com/ed25519"))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+            "success": true,
+            "message": "ed25519 DKIM key ready.",
+            "data": {"selector": "trx_ke-ed25519", "record": "v=DKIM1; k=ed25519; p=abc"}
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let generated = client_for(&server)
+        .domains()
+        .generate_ed25519("example.com")
+        .await
+        .expect("generated keys");
+
+    assert_eq!(
+        generated.message.as_deref(),
+        Some("ed25519 DKIM key ready.")
+    );
+    let data = generated.data.expect("data");
+    assert_eq!(data.selector.as_deref(), Some("trx_ke-ed25519"));
+    assert_eq!(data.record.as_deref(), Some("v=DKIM1; k=ed25519; p=abc"));
+}

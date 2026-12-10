@@ -86,7 +86,7 @@ Every module hangs off the client, so the API surface stays discoverable:
 | Call | Endpoints |
 | --- | --- |
 | `client.messages()` | `POST /api/domains/{domain}/message`, `.../message/template` |
-| `client.domains()` | list, create, get, update, delete, `setup-auth-domain`, `verify-auth-domain`, `verify-mandatory`, `setup-tracklink`, `verify-tracklink`, `auth-domain`, `tracklink` |
+| `client.domains()` | list, create, get, update, delete, `setup-auth-domain`, `verify-auth-domain`, `verify-mandatory`, `setup-tracklink`, `verify-tracklink`, `ed25519`, `auth-domain`, `tracklink` |
 | `client.credentials()` | list, create, get, delete, `reset-password` |
 | `client.logs()` | `log`, `log/{message_guid}`, `log/stream` |
 | `client.suppressions()` | `suppressions`, `unsubscribes`, `bounces`, `whitelist` |
@@ -108,6 +108,29 @@ let verification = client.domains().verify_mandatory("example.com").await?;
 println!("verified: {}", verification.is_verified());
 
 // A DNS lookup that fails temporarily answers 503, so retry with backoff.
+# Ok(())
+# }
+```
+
+### ed25519 DKIM
+
+The ed25519 keypair is smaller than RSA and returns the TXT record to publish
+instead of deriving it.
+
+```rust,no_run
+# use kirimemail_smtp_sdk::Client;
+# async fn run() -> kirimemail_smtp_sdk::Result<()> {
+# let client = Client::new("you@example.com", "your-api-token");
+let status = client.domains().ed25519_status("example.com").await?;
+
+if !status.data.as_ref().and_then(|d| d.configured).unwrap_or(false) {
+    let keys = client.domains().generate_ed25519("example.com").await?;
+    if let Some(keys) = keys.data {
+        // Publish `keys.record` as a TXT record at
+        // `<selector>._domainkey.example.com`, then verify.
+        println!("selector: {:?}", keys.selector);
+    }
+}
 # Ok(())
 # }
 ```
