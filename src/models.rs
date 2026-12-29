@@ -93,8 +93,14 @@ pub struct Domain {
     pub auth_domain_is_verified: bool,
     /// DKIM selector.
     pub dns_selector: Option<String>,
+    /// The domain ownership TXT token; publish it at `_kirimemail.<domain>`.
+    pub verification_code: Option<String>,
     /// The DKIM DNS record value.
     pub dns_record: Option<String>,
+    /// The ed25519 DKIM selector when configured.
+    pub dns_selector_ed25519: Option<String>,
+    /// The ed25519 DKIM TXT record when configured.
+    pub dns_record_ed25519: Option<String>,
     /// The SPF DNS record value.
     pub spf_record: Option<String>,
     /// Whether click tracking is enabled.
@@ -132,6 +138,8 @@ pub struct DomainsList {
 pub struct CreatedDomain {
     /// The domain name.
     pub domain: String,
+    /// The domain ownership TXT token; publish it at `_kirimemail.<domain>`.
+    pub verification_code: Option<String>,
 }
 
 /// The `POST /api/domains` payload.
@@ -197,6 +205,8 @@ pub struct DNSRecords {
     pub dkim: bool,
     /// SPF record found.
     pub spf: bool,
+    /// Ownership TXT record at `_kirimemail.<domain>` found.
+    pub ownership: bool,
     /// MX record found (optional).
     pub mx: bool,
     /// A record found.
@@ -218,9 +228,9 @@ pub struct DNSVerification {
 }
 
 impl DNSVerification {
-    /// True when DKIM and SPF are both in place, which is what verification requires.
+    /// True when ownership, DKIM and SPF are all in place.
     pub fn is_verified(&self) -> bool {
-        self.records.dkim && self.records.spf
+        self.records.ownership && self.records.dkim && self.records.spf
     }
 }
 
@@ -332,6 +342,54 @@ pub struct Ed25519Generate {
     pub message: Option<String>,
     /// The keypair to publish.
     pub data: Option<Ed25519Keys>,
+}
+
+/// The rotated primary RSA DKIM key.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct RsaKey {
+    /// The domain the key belongs to.
+    pub domain: Option<String>,
+    /// The selector the record is published under.
+    pub selector: Option<String>,
+    /// The full DNS TXT record value to publish.
+    pub dns_record: Option<String>,
+    /// The key size in bits.
+    pub key_length: Option<u32>,
+}
+
+/// The `POST /api/domains/{domain}/rsa/generate` payload.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct RsaKeyGenerated {
+    /// Whether the call succeeded.
+    pub success: Option<bool>,
+    /// A human readable message.
+    pub message: Option<String>,
+    /// The rotated key.
+    pub data: Option<RsaKey>,
+}
+
+/// The rotated ownership verification code.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct VerificationCode {
+    /// The domain the token belongs to.
+    pub domain: Option<String>,
+    /// The new ownership TXT token.
+    pub verification_code: Option<String>,
+}
+
+/// The `POST /api/domains/{domain}/verification-code/generate` payload.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct VerificationCodeGenerated {
+    /// Whether the call succeeded.
+    pub success: Option<bool>,
+    /// A human readable message.
+    pub message: Option<String>,
+    /// The rotated token.
+    pub data: Option<VerificationCode>,
 }
 
 // ---------------------------------------------------------------------------
@@ -751,6 +809,20 @@ pub struct QuotaResponse {
     pub data: Option<Quota>,
 }
 
+/// An hourly or daily allowance window.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct QuotaWindow {
+    /// Maximum sends in the window.
+    pub limit: i64,
+    /// Sends used in the window.
+    pub used: i64,
+    /// Sends remaining, or `None` when unconfigured/unlimited.
+    pub remaining: Option<i64>,
+    /// ISO 8601 timestamp when the window resets.
+    pub reset_at: String,
+}
+
 /// How much of the sending quota is used.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
@@ -761,6 +833,14 @@ pub struct Quota {
     pub max_quota: i64,
     /// The percentage of the limit that is used.
     pub usage_percentage: f64,
+    /// `credit` or `allowance`.
+    pub billing_mode: Option<String>,
+    /// Allowance products only: false when no limits are configured.
+    pub configured: Option<bool>,
+    /// Hourly allowance window (allowance products only).
+    pub hourly: Option<QuotaWindow>,
+    /// Daily allowance window (allowance products only).
+    pub daily: Option<QuotaWindow>,
 }
 
 // ---------------------------------------------------------------------------

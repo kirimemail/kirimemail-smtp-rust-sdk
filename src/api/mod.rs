@@ -16,7 +16,8 @@ mod webhooks;
 pub use api_keys::ApiKeysApi;
 pub use credentials::CredentialsApi;
 pub use domains::{
-    AuthDomainSetupRequest, CreateDomain, DomainsApi, TrackingUpdate, TracklinkSetupRequest,
+    AuthDomainSetupRequest, CreateDomain, DomainsApi, RsaKeyGenerateRequest, TrackingUpdate,
+    TracklinkSetupRequest,
 };
 pub use email_validation::EmailValidationApi;
 pub use logs::{LogFilter, LogsApi};
