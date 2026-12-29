@@ -7,8 +7,8 @@ use crate::client::{Client, Query};
 use crate::error::{Error, Result};
 use crate::models::{
     ApiResponse, AuthDomainSetup, AuthDomainVerification, DNSVerification, DomainCreated,
-    DomainTrackingUpdated, DomainsList, Ed25519Generate, Ed25519Status, TracklinkSetup,
-    TracklinkVerification,
+    DomainTrackingUpdated, DomainsList, Ed25519Generate, Ed25519Status, RsaKeyGenerated,
+    TracklinkSetup, TracklinkVerification, VerificationCodeGenerated,
 };
 
 /// The payload for `POST /api/domains`.
@@ -105,6 +105,29 @@ impl AuthDomainSetupRequest {
     #[must_use]
     pub fn auth_domain(mut self, auth_domain: impl Into<String>) -> Self {
         self.auth_domain = Some(auth_domain.into());
+        self
+    }
+}
+
+/// The payload for `POST /api/domains/{domain}/rsa/generate`.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct RsaKeyGenerateRequest {
+    /// Optional key length; defaults to the current size or config default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dkim_key_length: Option<u32>,
+}
+
+impl RsaKeyGenerateRequest {
+    /// Use the current key size or the config default.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Rotate to a specific key length (1024 or 2048).
+    #[must_use]
+    pub fn dkim_key_length(mut self, dkim_key_length: u32) -> Self {
+        self.dkim_key_length = Some(dkim_key_length);
         self
     }
 }
@@ -249,6 +272,36 @@ impl<'a> DomainsApi<'a> {
     pub async fn generate_ed25519(&self, domain: &str) -> Result<Ed25519Generate> {
         self.client
             .post(&["api", "domains", domain, "ed25519"], json!({}))
+            .await
+    }
+
+    /// Rotate the primary RSA DKIM keypair for a sending domain.
+    ///
+    /// Signing switches to the new key immediately; verify DNS again after
+    /// publishing the returned TXT record.
+    pub async fn regenerate_dkim_key(
+        &self,
+        domain: &str,
+        request: RsaKeyGenerateRequest,
+    ) -> Result<RsaKeyGenerated> {
+        let body = serde_json::to_value(&request)?;
+        self.client
+            .post(&["api", "domains", domain, "rsa", "generate"], body)
+            .await
+    }
+
+    /// Rotate the domain ownership verification code.
+    ///
+    /// Publish the new code at `_kirimemail.<domain>` and verify again.
+    pub async fn regenerate_verification_code(
+        &self,
+        domain: &str,
+    ) -> Result<VerificationCodeGenerated> {
+        self.client
+            .post(
+                &["api", "domains", domain, "verification-code", "generate"],
+                json!({}),
+            )
             .await
     }
 

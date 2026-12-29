@@ -86,7 +86,7 @@ Every module hangs off the client, so the API surface stays discoverable:
 | Call | Endpoints |
 | --- | --- |
 | `client.messages()` | `POST /api/domains/{domain}/message`, `.../message/template` |
-| `client.domains()` | list, create, get, update, delete, `setup-auth-domain`, `verify-auth-domain`, `verify-mandatory`, `setup-tracklink`, `verify-tracklink`, `ed25519`, `auth-domain`, `tracklink` |
+| `client.domains()` | list, create, get, update, delete, `setup-auth-domain`, `verify-auth-domain`, `verify-mandatory`, `setup-tracklink`, `verify-tracklink`, `ed25519`, `rsa/generate`, `verification-code/generate`, `auth-domain`, `tracklink` |
 | `client.credentials()` | list, create, get, delete, `reset-password` |
 | `client.logs()` | `log`, `log/{message_guid}`, `log/stream` |
 | `client.suppressions()` | `suppressions`, `unsubscribes`, `bounces`, `whitelist` |
@@ -103,7 +103,7 @@ Every module hangs off the client, so the API surface stays discoverable:
 # let client = Client::new("you@example.com", "your-api-token");
 client.domains().create(CreateDomain::new("example.com", 2048)).await?;
 
-// Verification needs DKIM and SPF. MX is optional and does not fail the check.
+// Verification needs ownership, DKIM and SPF. MX is optional and does not fail the check.
 let verification = client.domains().verify_mandatory("example.com").await?;
 println!("verified: {}", verification.is_verified());
 
@@ -118,6 +118,7 @@ The ed25519 keypair is smaller than RSA and returns the TXT record to publish
 instead of deriving it.
 
 ```rust,no_run
+# use kirimemail_smtp_sdk::api::RsaKeyGenerateRequest;
 # use kirimemail_smtp_sdk::Client;
 # async fn run() -> kirimemail_smtp_sdk::Result<()> {
 # let client = Client::new("you@example.com", "your-api-token");
@@ -131,6 +132,18 @@ if !status.data.as_ref().and_then(|d| d.configured).unwrap_or(false) {
         println!("selector: {:?}", keys.selector);
     }
 }
+
+// Rotate the primary RSA DKIM key (optional key length).
+let rotated = client
+    .domains()
+    .regenerate_dkim_key("example.com", RsaKeyGenerateRequest::new().dkim_key_length(2048))
+    .await?;
+
+// Rotate the ownership verification code.
+let code = client
+    .domains()
+    .regenerate_verification_code("example.com")
+    .await?;
 # Ok(())
 # }
 ```

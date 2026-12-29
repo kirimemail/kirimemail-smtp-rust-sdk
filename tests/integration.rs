@@ -518,3 +518,93 @@ async fn generating_ed25519_keys_returns_the_record_to_publish() {
     assert_eq!(data.selector.as_deref(), Some("trx_ke-ed25519"));
     assert_eq!(data.record.as_deref(), Some("v=DKIM1; k=ed25519; p=abc"));
 }
+
+#[tokio::test]
+async fn regenerating_the_rsa_dkim_key_posts_the_optional_length() {
+    use kirimemail_smtp_sdk::api::RsaKeyGenerateRequest;
+
+    let server = MockServer::start().await;
+
+    Mock::given(method("POST"))
+        .and(path("/api/domains/example.com/rsa/generate"))
+        .and(body_json(json!({"dkim_key_length": 2048})))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "message": "DKIM key regenerated.",
+            "data": {
+                "domain": "example.com",
+                "selector": "trx_ke",
+                "dns_record": "v=DKIM1; k=rsa; p=abc",
+                "key_length": 2048
+            }
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let rotated = client_for(&server)
+        .domains()
+        .regenerate_dkim_key("example.com", RsaKeyGenerateRequest::new().dkim_key_length(2048))
+        .await
+        .expect("rotated key");
+
+    let data = rotated.data.expect("data");
+    assert_eq!(data.selector.as_deref(), Some("trx_ke"));
+    assert_eq!(data.key_length, Some(2048));
+}
+
+#[tokio::test]
+async fn regenerating_the_verification_code_posts_to_the_domain_path() {
+    let server = MockServer::start().await;
+
+    Mock::given(method("POST"))
+        .and(path("/api/domains/example.com/verification-code/generate"))
+        .and(body_json(json!({})))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "message": "Verification code regenerated.",
+            "data": {"domain": "example.com", "verification_code": "ke-new"}
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let rotated = client_for(&server)
+        .domains()
+        .regenerate_verification_code("example.com")
+        .await
+        .expect("rotated code");
+
+    let data = rotated.data.expect("data");
+    assert_eq!(data.verification_code.as_deref(), Some("ke-new"));
+}
+
+#[tokio::test]
+async fn quota_decodes_allowance_windows() {
+    let server = MockServer::start().await;
+
+    Mock::given(method("GET"))
+        .and(path("/api/quota"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "success": true,
+            "data": {
+                "current_quota": 850,
+                "max_quota": 1000,
+                "usage_percentage": 15.0,
+                "billing_mode": "allowance",
+                "configured": true,
+                "hourly": {"limit": 100, "used": 10, "remaining": null, "reset_at": "2026-01-01T00:00:00Z"},
+                "daily": {"limit": 1000, "used": 100, "remaining": 900, "reset_at": "2026-01-02T00:00:00Z"}
+            }
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let quota = client_for(&server).user().get_quota().await.expect("quota");
+    let data = quota.data.expect("data");
+    assert_eq!(data.billing_mode.as_deref(), Some("allowance"));
+    assert_eq!(data.configured, Some(true));
+    assert_eq!(data.hourly.and_then(|w| w.remaining), None);
+    assert_eq!(data.daily.and_then(|w| w.remaining), Some(900));
+}
